@@ -290,12 +290,15 @@ recursive subroutine recursive_multigrid_coarse(ifinelevel, safe)
 
    integer :: i, icpu, icycle, ncycle
 
+   ! The coarse-level smoother and residual are shared with the GR solver; the last
+   ! argument is the GR field, and 0 selects the Newtonian equation.
+
    if(ifinelevel<=levelmin_mg) then
       ! Solve 'directly' :
       do i=1,2*ngs_coarse
-         call gauss_seidel_mg_coarse(ifinelevel,safe,.true. )  ! Red step
+         call gauss_seidel_mg_coarse(ifinelevel,safe,.true. ,0)  ! Red step
          call make_virtual_mg_dp(1,ifinelevel)  ! Communicate solution
-         call gauss_seidel_mg_coarse(ifinelevel,safe,.false.)  ! Black step
+         call gauss_seidel_mg_coarse(ifinelevel,safe,.false.,0)  ! Black step
          call make_virtual_mg_dp(1,ifinelevel)  ! Communicate solution
       end do
       return
@@ -311,14 +314,14 @@ recursive subroutine recursive_multigrid_coarse(ifinelevel, safe)
 
       ! Pre-smoothing
       do i=1,ngs_coarse
-         call gauss_seidel_mg_coarse(ifinelevel,safe,.true. )  ! Red step
+         call gauss_seidel_mg_coarse(ifinelevel,safe,.true. ,0)  ! Red step
          call make_virtual_mg_dp(1,ifinelevel)  ! Communicate solution
-         call gauss_seidel_mg_coarse(ifinelevel,safe,.false.)  ! Black step
+         call gauss_seidel_mg_coarse(ifinelevel,safe,.false.,0)  ! Black step
          call make_virtual_mg_dp(1,ifinelevel)  ! Communicate solution
       end do
 
       ! Compute residual and restrict into upper level RHS
-      call cmp_residual_mg_coarse(ifinelevel)
+      call cmp_residual_mg_coarse(ifinelevel,0)
       call make_virtual_mg_dp(3,ifinelevel)  ! Communicate residual
 
       ! First clear the rhs in coarser reception comms
@@ -346,9 +349,9 @@ recursive subroutine recursive_multigrid_coarse(ifinelevel, safe)
 
       ! Post-smoothing
       do i=1,ngs_coarse
-         call gauss_seidel_mg_coarse(ifinelevel,safe,.true. )  ! Red step
+         call gauss_seidel_mg_coarse(ifinelevel,safe,.true. ,0)  ! Red step
          call make_virtual_mg_dp(1,ifinelevel)  ! Communicate solution
-         call gauss_seidel_mg_coarse(ifinelevel,safe,.false.)  ! Black step
+         call gauss_seidel_mg_coarse(ifinelevel,safe,.false.,0)  ! Black step
          call make_virtual_mg_dp(1,ifinelevel)  ! Communicate solution
       end do
 
