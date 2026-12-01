@@ -34,6 +34,18 @@ mpirun -np 8 ./bin/ramses3d namelist/gr_sim.nml
 
 `namelist/gr_sim.nml` is a cosmological GR run from Gadget initial conditions; `namelist/gr_test.nml` is a smaller test setup.
 
+## Tests
+
+```bash
+tests/run-tests.sh                        # every case, 2 MPI processes, bin/ramses3d
+tests/run-tests.sh zeldovich/newtonian    # one case
+tests/run-tests.sh -n 4 -x path/to/ramses3d
+```
+
+Each test is a directory in `tests/` with one namelist per case, a `setup.py` that writes the inputs and a `check.py` that decides pass or fail; the work directories are kept in `tests/work/`. The tests need Python 3 (standard library only) and `mpirun`. CI runs them on pull requests that touch the code (`.github/workflows/tests.yml`).
+
+`zeldovich` starts $16^3$ particles in a single plane wave at $a=0.02$ and checks at $a=0.03$ that the displacement grew as the linear growth factor (within 1%) and that no particle moved across the wave. It has three cases: Newtonian gravity (`gr=.false.`), GR (`gr=.true.`), and GR with `gr_newtonian=.true.`.
+
 ## GR switches in `&RUN_PARAMS`
 
 | Parameter      | Default   | Effect                                                                                  |
