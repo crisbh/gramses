@@ -6,9 +6,11 @@ title: Building and running
 
 ```bash
 cd bin
-make -j        # produces bin/ramses3d
+make           # produces bin/ramses3d
 make clean     # removes *.o and *.mod
 ```
+
+Build serially: `bin/Makefile` declares no module dependencies, so `make -j` on a clean tree fails with missing `.mod` files. With gfortran 10 or later, add `-fallow-argument-mismatch` to the compiler line, for example `make F90="mpif90 -frecord-marker=4 -O3 -ffree-line-length-none -g -fbacktrace -fallow-argument-mismatch"`, or the MPI calls fail to compile.
 
 Compile-time options are variables at the top of `bin/Makefile` and can be overridden on the command line:
 
