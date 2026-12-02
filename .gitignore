@@ -10,3 +10,5 @@ ramses3d
 *.swn
 .ipynb_checkpoints/
 docs/_site/
+tests/work/
+__pycache__/

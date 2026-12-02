@@ -30,8 +30,10 @@ It is based on a fully constrained and non-linear 3+1 formulation of general rel
 ```bash
 git clone https://github.com/crisbh/gramses.git
 cd gramses/bin
-make -j
+make
 ```
+
+Build serially (`make -j` fails on a clean tree). With gfortran 10 or later, add `-fallow-argument-mismatch` to the compiler line; see [Building and running](https://crisbh.github.io/gramses/page/building-and-running.html).
 
 Then, you can run as
 ```bash

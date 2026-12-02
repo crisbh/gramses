@@ -143,6 +143,7 @@ end subroutine restrict_mask_coarse_reverse
 ! ------------------------------------------------------------------------
 
 subroutine cmp_residual_mg_coarse(ilevel,igr)
+   !! Residual on a pure multigrid level for GR field `igr`, or for the Newtonian potential if `igr=0`.
    ! Computes the residual for pure MG levels, and stores it into active_mg(myid,ilevel)%u(:,3)
    use amr_commons
    use poisson_commons
@@ -160,7 +161,7 @@ subroutine cmp_residual_mg_coarse(ilevel,igr)
    integer  :: igrid_amr, iskip_amr, cpu_nbor_amr
    integer  :: igshift, igrid_nbor_amr
 
-   real(dp) :: dtwondim = (twondim)
+   real(dp) :: dtwondim
    ! CBH
    real(dp) :: ctilde
 
@@ -170,6 +171,21 @@ subroutine cmp_residual_mg_coarse(ilevel,igr)
 
    ! CBH
    ctilde = sol/boxlen_ini/100000.0d0 ! Speed of light in code units
+
+   ! Diagonal of the stencil. At the GR initial step the linear equations for igr=1..4
+   ! carry an extra term; igr=0 is the Newtonian solve. Set on every call: an initialiser
+   ! in the declaration would imply SAVE and carry the initial-step value into later calls.
+   dtwondim = twondim
+   if (nstep_coarse.eq.-1 .and. igr.gt.0) then !CBH
+      if (igr.le.3) then
+         dtwondim = 6.0d0    + 6.0d0*omega_m/aexp/ctilde**2*dx*dx
+      else if(igr==4) then
+         dtwondim = 6.0d0    + 4.5d0*omega_m/aexp/ctilde**2*dx*dx
+      else
+         print'(A)','igr out of range during initial conditions (coarse level). Please check.'
+         call clean_stop
+      end if
+   end if
 
    iii(1,1,1:8)=(/1,0,1,0,1,0,1,0/); jjj(1,1,1:8)=(/2,1,4,3,6,5,8,7/)
    iii(1,2,1:8)=(/0,2,0,2,0,2,0,2/); jjj(1,2,1:8)=(/2,1,4,3,6,5,8,7/)
@@ -215,8 +231,8 @@ subroutine cmp_residual_mg_coarse(ilevel,igr)
                end do
             end do
          else ! PERFORM SCAN
-            ! Add sanity check with nstep_coarse    ! CBH 
-            if (nstep_coarse.eq.-1) then
+            ! Add sanity check with nstep_coarse    ! CBH
+            if (nstep_coarse.eq.-1 .and. igr.gt.0) then
                print'(A)','Using boundary cells during initial conditions preparation (coarse level). Please check.'
                call clean_stop
             end if    
@@ -264,17 +280,6 @@ subroutine cmp_residual_mg_coarse(ilevel,igr)
                end do
             end do
          end if ! END SCAN TEST
-
-         if (nstep_coarse.eq.-1) then !CBH
-            if (igr.le.3) then 
-               dtwondim = 6.0d0    + 6.0d0*omega_m/aexp/ctilde**2*dx*dx
-            else if(igr==4) then
-               dtwondim = 6.0d0    + 4.5d0*omega_m/aexp/ctilde**2*dx*dx
-            else
-               print'(A)','igr out of range during initial conditions (coarse level). Please check.'
-               call clean_stop
-            end if
-         end if
 
          ! Store ***MINUS THE RESIDUAL***
          active_mg(myid,ilevel)%u(icell_mg,3) = &
@@ -355,6 +360,8 @@ end subroutine cmp_fvar_norm2_coarse
 ! ------------------------------------------------------------------------
 
 subroutine gauss_seidel_mg_coarse(ilevel,safe,redstep,igr)
+   !! Red or black Gauss-Seidel sweep on a pure multigrid level for GR field `igr`, or for the
+   !! Newtonian potential if `igr=0`.
    use amr_commons
    use pm_commons
    use poisson_commons
@@ -375,7 +382,7 @@ subroutine gauss_seidel_mg_coarse(ilevel,safe,redstep,igr)
    integer  :: igrid_amr, cpu_nbor_amr
    integer  :: iskip_mg, igrid_nbor_mg, icell_mg, icell_nbor_mg
    integer  :: igshift, igrid_nbor_amr
-   real(dp) :: dtwondim = (twondim)
+   real(dp) :: dtwondim
 
 
    ! CBH
@@ -386,6 +393,20 @@ subroutine gauss_seidel_mg_coarse(ilevel,safe,redstep,igr)
 
    ! CBH
    ctilde = sol/boxlen_ini/100000.0d0 ! Speed of light in code units
+
+   ! Diagonal of the stencil, as in cmp_residual_mg_coarse: the extra term only applies to
+   ! igr=1..4 at the GR initial step, and dtwondim is set on every call (no implicit SAVE).
+   dtwondim = twondim
+   if (nstep_coarse.eq.-1 .and. igr.gt.0) then !CBH
+      if (igr.le.3) then
+         dtwondim = 6.0d0 + 6.0d0*omega_m/aexp/ctilde**2*dx2
+      else if(igr==4) then
+         dtwondim = 6.0d0 + 4.5d0*omega_m/aexp/ctilde**2*dx2
+      else
+         print'(A)','igr out of range during initial conditions (gauss seidel at coarse level). Please check.'
+         call clean_stop
+      end if
+   end if
 
    ired  (1,1:4)=(/1,0,0,0/)
    iblack(1,1:4)=(/2,0,0,0/)
@@ -445,26 +466,14 @@ subroutine gauss_seidel_mg_coarse(ilevel,safe,redstep,igr)
                end do
             end do
 
-            ! Calculate beta for the initial conditions
-            if (nstep_coarse.eq.-1) then !CBH
-               if (igr.le.3) then 
-                  dtwondim = 6.0d0 + 6.0d0*omega_m/aexp/ctilde**2*dx2
-               else if(igr==4) then
-                  dtwondim = 6.0d0 + 4.5d0*omega_m/aexp/ctilde**2*dx2  
-               else
-                  print'(A)','igr out of range during initial conditions (gauss seidel at coarse level). Please check.'
-                  call clean_stop
-               end if
-            end if
-
             ! Update the potential, solving for potential on icell_amr
             active_mg(myid,ilevel)%u(icell_mg,1)=(nb_sum-dx2*active_mg(myid,ilevel)%u(icell_mg,2))/dtwondim ! CBH twondim
          else
             ! Use the finer "solve" Gauss-Seidel near boundaries,
             ! with all necessary checks
 
-            ! Add sanity check with nstep_coarse    ! CBH 
-            if (nstep_coarse.eq.-1) then
+            ! Add sanity check with nstep_coarse    ! CBH
+            if (nstep_coarse.eq.-1 .and. igr.gt.0) then
                print'(A)','Using boundary cells during initial conditions preparation (gauss seidel at coarse level). Please check.'
                call clean_stop
             end if    

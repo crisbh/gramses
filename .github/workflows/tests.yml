@@ -1,0 +1,53 @@
+name: Tests
+
+on:
+  pull_request:
+    paths:
+      - "amr/**"
+      - "hydro/**"
+      - "pm/**"
+      - "poisson/**"
+      - "bin/**"
+      - "tests/**"
+      - ".github/workflows/tests.yml"
+  push:
+    branches: [ master ]
+    paths:
+      - "amr/**"
+      - "hydro/**"
+      - "pm/**"
+      - "poisson/**"
+      - "bin/**"
+      - "tests/**"
+      - ".github/workflows/tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install gfortran and OpenMPI
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gfortran openmpi-bin libopenmpi-dev
+
+      # Serial make: bin/Makefile has no module dependencies, so -j races.
+      # gfortran >= 10 needs -fallow-argument-mismatch for the MPI calls.
+      - name: Build bin/ramses3d
+        working-directory: bin
+        run: make F90="mpif90 -frecord-marker=4 -O3 -ffree-line-length-none -g -fbacktrace -fallow-argument-mismatch"
+
+      - name: Run tests
+        run: tests/run-tests.sh -n 2
+
+      - name: Upload test work directories
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-work
+          path: tests/work
